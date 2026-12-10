@@ -7,7 +7,8 @@ from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_GET, require_POST
 
-from . import indexer, search as search_engine
+from . import indexer
+from . import search as search_engine
 from .embeddings import model_state
 from .models import Document
 
@@ -101,7 +102,7 @@ def document_file(request, pk):
     try:
         return FileResponse(doc.file.open("rb"), content_type="application/pdf", filename=doc.title)
     except FileNotFoundError:
-        raise Http404("Fayl topilmadi")
+        raise Http404("Fayl topilmadi") from None
 
 
 @require_GET

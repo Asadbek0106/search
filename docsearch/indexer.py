@@ -115,7 +115,7 @@ def process_document(doc_id: int):
         for i in range(0, len(pieces), bs):
             batch = pieces[i : i + bs]
             vecs = embedder.encode_passages([to_search_form(t) for _, _, t in batch], bs)
-            for (page_no, order, text), vec in zip(batch, vecs):
+            for (page_no, order, text), vec in zip(batch, vecs, strict=True):
                 objs.append(
                     Chunk(
                         document_id=doc_id, page=page_no, order=order, text=text,

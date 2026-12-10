@@ -103,7 +103,7 @@ def _lexical(q_stems, weights, stem_set) -> float:
     if not total:
         return 0.0
     got = 0.0
-    for q, w in zip(q_stems, weights):
+    for q, w in zip(q_stems, weights, strict=True):
         if q in stem_set:
             got += w
         elif len(q) >= 4 and any(s.startswith(q) or (len(s) >= 4 and q.startswith(s)) for s in stem_set):
