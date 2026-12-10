@@ -1,0 +1,22 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        # Boshqa model: BAAI/bge-m3 (sifatliroq, lekin 2 baravar sekin va katta)
+        EMBEDDING_MODEL: intfloat/multilingual-e5-base
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      - uzsearch_data:/data   # baza va yuklangan PDF'lar qayta ishga tushganda saqlanadi
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-change-me-in-production}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-*}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
+      SEMANTIC_WEIGHT: ${SEMANTIC_WEIGHT:-0.8}
+      COS_LOW: ${COS_LOW:-0.72}
+      COS_HIGH: ${COS_HIGH:-0.90}
+    restart: unless-stopped
+
+volumes:
+  uzsearch_data:
