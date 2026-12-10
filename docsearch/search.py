@@ -143,7 +143,9 @@ def search(query: str, top_k: int | None = None, doc_ids=None) -> dict:
     k = min(CANDIDATES, n)
     cand = set(np.argpartition(-cos, k - 1)[:k].tolist())
     for s in q_stems:
-        cand.update(idx.postings.get(s, []))
+        posting = idx.postings.get(s, [])
+        if len(posting) <= max(CANDIDATES, n // 5):  # "ish" kabi juda umumiy so'zlar emas
+            cand.update(posting)
     if mask is not None:
         cand = {i for i in cand if mask[i]}
     cand = list(cand)

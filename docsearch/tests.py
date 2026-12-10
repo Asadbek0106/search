@@ -124,6 +124,19 @@ class PipelineTests(TestCase):
         self.assertEqual(doc.status, Document.Status.FAILED)
         self.assertTrue(doc.error)
 
+    def test_reupload_of_failed_document_retries(self):
+        data = make_pdf([""])
+        self._upload("bosh.pdf", data=data)
+        doc = Document.objects.get()
+        process_document(doc.id)
+        doc.refresh_from_db()
+        self.assertEqual(doc.status, Document.Status.FAILED)
+        r = self._upload("bosh.pdf", data=data)
+        self.assertEqual(r.status_code, 201)
+        doc.refresh_from_db()
+        self.assertEqual(doc.status, Document.Status.PENDING)
+        self.assertIn("model", self.client.get("/api/documents/").json())
+
     def test_highlight_escapes_html(self):
         html = search.highlight("<script> soliq </script>", ["soliq"])
         self.assertNotIn("<script>", html)

@@ -55,6 +55,11 @@ def start_worker():
 
 
 def _loop():
+    # Modelni oldindan xotiraga yuklaymiz: birinchi qidiruv yoki hujjat kutib qolmaydi.
+    try:
+        get_embedder()
+    except Exception:
+        log.exception("Modelni yuklab bo'lmadi (keyingi hujjatda qayta uriniladi)")
     while True:
         doc_id = _queue.get()
         close_old_connections()

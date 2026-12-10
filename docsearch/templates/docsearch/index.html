@@ -106,6 +106,7 @@
         <small>(bir nechta fayl, har biri {{ max_mb }} MB gacha)</small>
       </label>
       <div id="uploadMsg" class="msg"></div>
+      <div id="modelInfo" class="msg"></div>
       <ul class="docs" id="docs"></ul>
       <div class="hint">
         <b>Holatlar:</b> <span class="badge pending">Navbatda</span> → <span class="badge processing">Ishlanmoqda</span> →
@@ -123,6 +124,7 @@
   const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
   const EXAMPLES = ["ish haqi qanday hisoblanadi", "dam olish kunlari", "parolni qanday himoya qilish", "солиқ тўлаш тартиби"];
   let docs = [];
+  let model = null;
   let pollTimer = null;
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -136,6 +138,7 @@
       let info = d.status === "ready"
         ? `${d.page_count} sahifa · ${d.chunk_count} bo'lak${d.ocr_pages ? ` · OCR: ${d.ocr_pages} sahifa` : ""} · ${fmtSize(d.size)}`
         : d.status === "failed" ? esc(d.error || "Noma'lum xato")
+        : d.status === "processing" && model && model.status === "loading" ? `Qidiruv modeli tayyorlanishi kutilmoqda · ${fmtSize(d.size)}`
         : d.status === "processing" ? `${d.progress}%${d.page_count ? ` · ${d.page_count} sahifa` : ""} · ${fmtSize(d.size)}`
         : `Navbatda · ${fmtSize(d.size)}`;
       const bar = (d.status === "processing" || d.status === "pending")
@@ -153,7 +156,16 @@
       docs.filter((d) => d.status === "ready").map((d) => `<option value="${d.id}">${esc(d.title)}</option>`).join("");
     sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "";
 
-    const busy = docs.some((d) => d.status === "pending" || d.status === "processing");
+    const mi = $("#modelInfo");
+    if (model && model.status === "loading") {
+      mi.className = "msg"; mi.style.color = "var(--warn)";
+      mi.textContent = "⏳ Qidiruv modeli yuklanmoqda. Birinchi ishga tushirishda u internetdan yuklab olinadi — bu bir necha daqiqa davom etishi mumkin.";
+    } else if (model && model.status === "error") {
+      mi.className = "msg err"; mi.style.color = "";
+      mi.textContent = "Modelni yuklab bo'lmadi: " + model.error;
+    } else { mi.textContent = ""; }
+
+    const busy = docs.some((d) => d.status === "pending" || d.status === "processing") || (model && model.status === "loading");
     clearTimeout(pollTimer);
     if (busy) pollTimer = setTimeout(loadDocs, 1500);
   }
@@ -161,7 +173,9 @@
   async function loadDocs() {
     try {
       const r = await fetch("/api/documents/");
-      docs = (await r.json()).documents;
+      const data = await r.json();
+      docs = data.documents;
+      model = data.model;
     } catch (e) { /* tarmoq xatosi — keyingi safar */ }
     renderDocs();
   }
@@ -177,6 +191,7 @@
       const r = await fetch("/api/documents/upload/", {method: "POST", body: fd, headers: {"X-CSRFToken": csrf}});
       const data = await r.json();
       if (data.documents) docs = data.documents;
+      if (data.model) model = data.model;
       const okN = (data.created || []).length;
       const errs = data.errors || (data.error ? [data.error] : []);
       msg.className = "msg " + (errs.length ? "err" : "ok");

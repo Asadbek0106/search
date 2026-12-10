@@ -47,6 +47,19 @@ python manage.py migrate
 python manage.py runserver        # yoki: gunicorn config.wsgi -w 1 --threads 8 -b 0.0.0.0:8000
 ```
 
+Windows (PowerShell) uchun xuddi shu:
+
+```powershell
+python -m venv venv
+venv\Scripts\python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+venv\Scripts\python -m pip install -r requirements.txt
+venv\Scripts\python manage.py migrate
+venv\Scripts\python manage.py runserver 8000
+```
+
+Birinchi ishga tushirishda model HuggingFace'dan avtomatik yuklab olinadi (~1.1 GB); interfeysda
+"Qidiruv modeli yuklanmoqda" degan yozuv chiqadi. Yuklash uzilsa, keyingi safar davom ettiriladi.
+
 Skanerlangan PDF'lar uchun ixtiyoriy: `sudo apt install tesseract-ocr tesseract-ocr-uzb tesseract-ocr-uzb-cyrl`.
 
 ### Testlar
@@ -167,6 +180,13 @@ _(natijalar jadvali)_
 | ![3](docs/screenshots/q3.png) | ![4](docs/screenshots/q4.png) |
 | ![5](docs/screenshots/q5.png) | ![7](docs/screenshots/q7.png) |
 
+### Tezlik (yuklama sinovi)
+
+Topshiriqdagi eng katta hajm — 7 ta hujjat × 100 sahifa (≈3500 bo'lak) bilan o'lchandi: vektorlar
+ustida qidiruv + kalit so'z balli + saralash **10–75 ms** (birinchi so'rovda indeks xotiraga yuklanadi).
+Bunga so'rovni model orqali vektorga aylantirish qo'shiladi (CPU'da odatda bir necha o'n ms).
+Indekslash vaqtining asosiy qismi — bo'laklarni vektorga aylantirish; u CPU quvvatiga bog'liq.
+
 ---
 
 ## 5. Qaysi holatlarda yaxshi ishlamaydi va qanday yaxshilash mumkin
@@ -193,6 +213,8 @@ _(natijalar jadvali)_
 - **"PDF'da ochish"** — natija bosilganda hujjat aynan o'sha sahifada ochiladi (`#page=N`).
 - **Hujjat bo'yicha filtr** — faqat tanlangan fayl ichidan qidirish.
 - **Takroriy fayllarni aniqlash** (SHA-256) va noto'g'ri fayllarni rad etish (PDF sarlavhasi tekshiriladi).
+  Xato bilan tugagan faylni qayta yuklash uni qayta indekslaydi.
+- **Model holati** interfeysda ko'rinadi (yuklanmoqda / xato); model fon oqimida oldindan yuklanadi, birinchi qidiruv kutib qolmaydi.
 - **Indekslash jarayoni foizda** ko'rinadi, sahifa avtomatik yangilanadi; xato bo'lsa sababi yoziladi.
 - **Foiz tarkibi**: har natijada semantik ball, kalit so'z balli va xom kosinus ko'rsatiladi.
 - **So'rov URL'da** saqlanadi (`?q=...`) — natijani havola sifatida ulashish mumkin.

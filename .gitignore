@@ -6,3 +6,4 @@ data/
 .env
 .idea/
 *.sqlite3
+test_docs/

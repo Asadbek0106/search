@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_GET, require_POST
 
 from . import indexer, search as search_engine
+from .embeddings import model_state
 from .models import Document
 
 log = logging.getLogger(__name__)
@@ -26,7 +27,7 @@ def index(request):
 @require_GET
 def documents(request):
     indexer.start_worker()
-    return JsonResponse({"documents": _docs_json()})
+    return JsonResponse({"documents": _docs_json(), "model": model_state()})
 
 
 @require_POST
@@ -55,6 +56,15 @@ def upload(request):
         f.seek(0)
         digest = h.hexdigest()
         existing = Document.objects.filter(sha256=digest).first()
+        if existing and existing.status == Document.Status.FAILED:
+            # Oldin xato bilan tugagan fayl qayta yuklansa — qayta indekslaymiz
+            Document.objects.filter(id=existing.id).update(
+                status=Document.Status.PENDING, progress=0, error=""
+            )
+            indexer.enqueue(existing.id)
+            existing.refresh_from_db()
+            created.append(existing.as_dict())
+            continue
         if existing:
             errors.append(f"{name}: bu fayl allaqachon yuklangan («{existing.title}»).")
             continue
@@ -66,7 +76,10 @@ def upload(request):
         indexer.enqueue(doc.id)
         created.append(doc.as_dict())
     status = 201 if created else 400
-    return JsonResponse({"created": created, "errors": errors, "documents": _docs_json()}, status=status)
+    return JsonResponse(
+        {"created": created, "errors": errors, "documents": _docs_json(), "model": model_state()},
+        status=status,
+    )
 
 
 @require_POST

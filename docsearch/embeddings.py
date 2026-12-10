@@ -73,6 +73,7 @@ class HashingEmbedder:
 
 _lock = threading.Lock()
 _embedder = None
+_state = {"status": "idle", "error": ""}  # idle | loading | ready | error
 
 
 def get_embedder():
@@ -82,8 +83,19 @@ def get_embedder():
         with _lock:
             if _embedder is None:
                 name = settings.EMBEDDING_MODEL
-                _embedder = HashingEmbedder() if name == "hashing" else SentenceTransformerEmbedder(name)
+                _state.update(status="loading", error="")
+                try:
+                    _embedder = HashingEmbedder() if name == "hashing" else SentenceTransformerEmbedder(name)
+                except Exception as exc:
+                    _state.update(status="error", error=str(exc)[:300])
+                    raise
+                _state.update(status="ready")
     return _embedder
+
+
+def model_state() -> dict:
+    """Interfeysga: model yuklanganmi (birinchi ishga tushirishda yuklab olinadi)."""
+    return {"name": settings.EMBEDDING_MODEL, **_state}
 
 
 @lru_cache(maxsize=512)
