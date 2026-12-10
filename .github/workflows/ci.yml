@@ -1,0 +1,89 @@
+# CI: har bir push va pull request'da kod sifati, testlar va Docker image tekshiriladi.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint va testlar (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
+    env:
+      # Testlar haqiqiy model o'rniga "hashing" embedder ishlatadi: torch va
+      # 1 GB lik model yuklanmaydi, testlar bir necha soniyada o'tadi.
+      EMBEDDING_MODEL: hashing
+      OCR_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Kutubxonalarni o'rnatish (torch'siz)
+        run: |
+          python -m pip install --upgrade pip
+          pip install "Django>=5.2,<7" gunicorn "PyMuPDF>=1.24,<2" "numpy>=1.26" ruff
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Django tekshiruvi
+        env:
+          DATA_DIR: ${{ runner.temp }}/data
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+
+      - name: Testlar
+        env:
+          DATA_DIR: ${{ runner.temp }}/data
+        run: python manage.py test docsearch -v 2
+
+  docker:
+    name: Docker image va tutun testi
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # CI'da tezlik uchun modelsiz ("hashing") image quriladi: Dockerfile, OCR,
+      # torch, gunicorn va butun ilova tekshiriladi, faqat 1 GB lik model yuklanmaydi.
+      - name: Image qurish
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: uzsearch:ci
+          build-args: EMBEDDING_MODEL=hashing
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Konteynerni ishga tushirish
+        run: docker run -d --name uzsearch -p 8000:8000 uzsearch:ci
+
+      - name: Tutun testi (yuklash → indekslash → qidiruv)
+        run: scripts/smoke_test.sh http://localhost:8000 sample_docs/Mehnat_munosabatlari_qollanma.pdf
+
+      - name: Testlar konteyner ichida
+        run: docker exec -e DATA_DIR=/tmp/testdata uzsearch python manage.py test docsearch
+
+      - name: Konteyner loglari
+        if: always()
+        run: docker logs uzsearch

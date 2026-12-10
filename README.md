@@ -221,7 +221,27 @@ Indekslash vaqtining asosiy qismi — bo'laklarni vektorga aylantirish; u CPU qu
 - **Buyruqlar**: `load_pdfs <papka>`, `reindex` (model almashtirilganda), `demo_queries`.
 - **Testlar**: normallashtirish, transliteratsiya, o'zak, bo'laklash, yuklash → indekslash → qidiruv → o'chirish.
 
-## 7. API
+## 7. CI/CD (GitHub Actions)
+
+**CI** — `.github/workflows/ci.yml`, har bir push va pull request'da:
+1. **Lint** — `ruff check` (sozlamalari `pyproject.toml`'da);
+2. **Django tekshiruvlari** — `manage.py check` va migratsiyalar unutilmaganini tekshirish (`makemigrations --check`);
+3. **Testlar** — Python 3.10 va 3.12'da (modelsiz `hashing` rejimida, bir necha soniya);
+4. **Docker** — image quriladi, konteyner ishga tushiriladi va `scripts/smoke_test.sh` haqiqiy HTTP so'rovlar bilan
+   tekshiradi: sahifa ochiladi → PDF yuklanadi → "Tayyor" bo'ladi → qidiruv natijalari to'g'ri tartibda qaytadi.
+   So'ng testlar konteyner ichida ham ishga tushiriladi.
+
+**CD** — `.github/workflows/cd.yml`, versiya tegi qo'yilganda (`git tag v1.0.0 && git push --tags`):
+1. To'liq image (model ichida) quriladi va **GitHub Container Registry**'ga nashr qilinadi:
+   `ghcr.io/<foydalanuvchi>/<repo>:1.0.0` va `:latest`. Serverda build qilmasdan ishga tushirish:
+   `docker run -d -p 8000:8000 -v uzsearch_data:/data ghcr.io/<foydalanuvchi>/<repo>:latest`
+2. **Ixtiyoriy avtomatik o'rnatish**: repozitoriya sozlamalarida `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`
+   (va ixtiyoriy `DEPLOY_PATH`) secret'lari qo'shilsa, server SSH orqali yangi versiyaga o'tkaziladi
+   (`git checkout <teg>` + `docker compose up -d --build`). Secret'lar bo'lmasa, bu qadam o'tkazib yuboriladi.
+
+Tutun testini qo'lda ham ishlatish mumkin: `scripts/smoke_test.sh http://localhost:8000`
+
+## 8. API
 
 | Metod | URL | Tavsif |
 |---|---|---|
@@ -231,7 +251,7 @@ Indekslash vaqtining asosiy qismi — bo'laklarni vektorga aylantirish; u CPU qu
 | GET | `/api/search/?q=...&doc=<id>&k=10` | qidiruv |
 | GET | `/documents/<id>/file/` | asl PDF |
 
-## 8. Sozlamalar (muhit o'zgaruvchilari)
+## 9. Sozlamalar (muhit o'zgaruvchilari)
 
 | O'zgaruvchi | Standart | Tavsif |
 |---|---|---|
@@ -244,7 +264,7 @@ Indekslash vaqtining asosiy qismi — bo'laklarni vektorga aylantirish; u CPU qu
 | `MAX_UPLOAD_MB` | `100` | bitta fayl chegarasi |
 | `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | | xavfsizlik (domen orqali ochilsa `CSRF_TRUSTED_ORIGINS=https://domen.uz`) |
 
-## 9. Loyiha tuzilmasi
+## 10. Loyiha tuzilmasi
 
 ```
 config/                 Django sozlamalari
@@ -258,6 +278,8 @@ docsearch/
   templates/            interfeys (bitta sahifa, oddiy JS)
   management/commands/ load_pdfs, reindex, demo_queries
   tests.py
+.github/workflows/      ci.yml (lint, testlar, Docker tutun testi), cd.yml (ghcr.io'ga nashr, deploy)
+scripts/smoke_test.sh   ishlab turgan ilovani uchidan-uchigacha tekshirish
 sample_docs/            sinov PDF'lari;  tools/make_sample_pdfs.py — ularni yaratuvchi skript
 Dockerfile, docker-compose.yml
 ```
