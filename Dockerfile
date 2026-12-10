@@ -1,8 +1,14 @@
+# syntax=docker/dockerfile:1
 FROM python:3.12-slim
 
+# Sekin internetda ham build uzilib qolmasligi uchun: uzoq kutish va ko'p qayta urinish
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1 \
+    PIP_DEFAULT_TIMEOUT=300 \
+    PIP_RETRIES=10 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    HF_HUB_DOWNLOAD_TIMEOUT=300 \
+    HF_HUB_ETAG_TIMEOUT=60 \
     HF_HOME=/models
 
 # OCR: skanerlangan PDF sahifalari uchun o'zbek (lotin + kirill) tili
@@ -12,17 +18,24 @@ RUN apt-get update \
 
 WORKDIR /app
 
+# pip keshi build'lar orasida saqlanadi (--mount=type=cache): build uzilsa,
+# keyingi urinishda allaqachon yuklangan paketlar qayta yuklanmaydi.
 # torch'ning faqat CPU versiyasi (~200 MB, CUDA'li versiya esa ~2.5 GB)
-RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install torch --index-url https://download.pytorch.org/whl/cpu
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r requirements.txt
 
 # Modelni build paytida yuklab, image ichiga joylaymiz: ishga tushganda
-# internet kerak emas va birinchi so'rov kutib qolmaydi.
+# internet kerak emas va birinchi so'rov kutib qolmaydi. Yuklash ham keshda
+# bo'ladi — uzilib qolsa, keyingi build davom ettiradi.
 ARG EMBEDDING_MODEL=intfloat/multilingual-e5-base
 ENV EMBEDDING_MODEL=${EMBEDDING_MODEL}
-RUN if [ "$EMBEDDING_MODEL" != "hashing" ]; then \
-      python -c "import os; from sentence_transformers import SentenceTransformer; SentenceTransformer(os.environ['EMBEDDING_MODEL'])"; \
+RUN --mount=type=cache,target=/hf-cache \
+    if [ "$EMBEDDING_MODEL" != "hashing" ]; then \
+      HF_HOME=/hf-cache python -c "import os; from sentence_transformers import SentenceTransformer; SentenceTransformer(os.environ['EMBEDDING_MODEL'])" \
+      && mkdir -p /models && cp -r /hf-cache/. /models/; \
     fi
 
 COPY . .
