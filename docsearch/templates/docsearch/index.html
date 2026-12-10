@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hujjatlardan ma'noviy qidiruv</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #6b7385; --line: #e3e6ec;
+    --accent: #1f6feb; --accent-soft: #e8f0fe; --ok: #1a7f37; --warn: #b26b00; --err: #cf222e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 24px; display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; max-width: 1280px; margin: 0 auto; padding: 24px; }
+  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  /* qidiruv */
+  .hero { text-align: center; padding: 28px 8px 8px; }
+  .hero h2 { margin: 0 0 4px; font-size: 24px; font-weight: 650; }
+  .hero p { margin: 0 0 18px; color: var(--muted); }
+  form.search { display: flex; gap: 8px; max-width: 760px; margin: 0 auto; }
+  form.search input[type=search] { flex: 1; font-size: 17px; padding: 13px 16px; border: 1px solid #c9ced8; border-radius: 10px; outline: none; background: #fff; }
+  form.search input[type=search]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: #fff; padding: 8px 14px; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); padding: 0 22px; font-weight: 600; }
+  button:disabled { opacity: .55; cursor: default; }
+  .filters { display: flex; justify-content: center; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+  .filters select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: #fff; max-width: 280px; }
+  .chips { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .chip { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); border: none; }
+  /* natijalar */
+  .meta { color: var(--muted); font-size: 13px; margin: 22px 2px 10px; }
+  .result { padding: 14px 16px; margin-bottom: 10px; display: grid; grid-template-columns: 64px 1fr; gap: 14px; }
+  .score { text-align: center; }
+  .score b { display: block; font-size: 19px; }
+  .score small { color: var(--muted); font-size: 11px; }
+  .bar { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .rhead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; margin-bottom: 4px; }
+  .rhead .file { font-weight: 600; word-break: break-all; }
+  .rhead .page { background: #f0f2f5; border-radius: 6px; padding: 1px 8px; font-size: 13px; }
+  .rhead a { font-size: 13px; color: var(--accent); text-decoration: none; margin-left: auto; }
+  .snippet { color: #333a48; font-size: 14px; white-space: pre-line; }
+  .snippet mark { background: #fff1a8; padding: 0 1px; border-radius: 2px; }
+  .breakdown { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+  /* hujjatlar paneli */
+  aside .card { padding: 16px; }
+  aside h3 { margin: 0 0 12px; font-size: 15px; display: flex; justify-content: space-between; }
+  aside h3 span { color: var(--muted); font-weight: 400; }
+  .drop { border: 2px dashed #c9ced8; border-radius: 10px; padding: 18px 12px; text-align: center; color: var(--muted); cursor: pointer; transition: .15s; font-size: 14px; }
+  .drop.over, .drop:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .drop input { display: none; }
+  .msg { font-size: 13px; margin-top: 8px; }
+  .msg.err { color: var(--err); } .msg.ok { color: var(--ok); }
+  ul.docs { list-style: none; padding: 0; margin: 14px 0 0; }
+  ul.docs li { border-top: 1px solid var(--line); padding: 10px 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+  ul.docs .name { font-weight: 550; word-break: break-all; font-size: 14px; }
+  ul.docs .info { color: var(--muted); font-size: 12px; grid-column: 1 / 2; }
+  ul.docs .del { grid-row: 1 / 3; grid-column: 2; align-self: center; border: none; color: var(--muted); font-size: 18px; padding: 2px 8px; }
+  ul.docs .del:hover { color: var(--err); background: #fdecec; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; margin-right: 4px; }
+  .badge.ready { background: #dafbe1; color: var(--ok); }
+  .badge.processing, .badge.pending { background: #fff4d6; color: var(--warn); }
+  .badge.failed { background: #ffebe9; color: var(--err); }
+  .progress { grid-column: 1 / 2; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .progress i { display: block; height: 100%; background: var(--warn); transition: width .4s; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 14px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🔎 Hujjatlardan ma'noviy qidiruv</h1>
+  <span class="sub">o'zbek tilidagi PDF kitob va qo'llanmalar bo'yicha</span>
+</header>
+
+<div class="layout">
+  <main>
+    <section class="hero">
+      <h2>Nimani qidiryapsiz?</h2>
+      <p>So'z, ibora yoki savol yozing — aynan shu so'zlar bo'lmasa ham, ma'nosi yaqin joylar topiladi.</p>
+      <form class="search" id="searchForm" autocomplete="off">
+        <input type="search" id="q" name="q" placeholder="Masalan: ish haqi qanday hisoblanadi" maxlength="500" autofocus>
+        <button class="primary" id="searchBtn" type="submit">Qidirish</button>
+      </form>
+      <div class="filters">
+        <label for="docFilter">Qayerdan:</label>
+        <select id="docFilter"><option value="">Barcha hujjatlar</option></select>
+      </div>
+      <div class="chips" id="examples"></div>
+    </section>
+    <div id="meta" class="meta"></div>
+    <div id="results"></div>
+  </main>
+
+  <aside>
+    <div class="card">
+      <h3>Hujjatlar <span id="docCount"></span></h3>
+      <label class="drop" id="drop">
+        <input type="file" id="fileInput" accept="application/pdf,.pdf" multiple>
+        <strong>PDF yuklash</strong><br>
+        faylni shu yerga tashlang yoki bosing<br>
+        <small>(bir nechta fayl, har biri {{ max_mb }} MB gacha)</small>
+      </label>
+      <div id="uploadMsg" class="msg"></div>
+      <ul class="docs" id="docs"></ul>
+      <div class="hint">
+        <b>Holatlar:</b> <span class="badge pending">Navbatda</span> → <span class="badge processing">Ishlanmoqda</span> →
+        <span class="badge ready">Tayyor</span>. Faqat «Tayyor» hujjatlar qidiruvda qatnashadi.
+        Kirill yozuvidagi hujjat va so'rovlar ham qo'llab-quvvatlanadi.
+      </div>
+    </div>
+  </aside>
+</div>
+
+{% csrf_token %}
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+  const EXAMPLES = ["ish haqi qanday hisoblanadi", "dam olish kunlari", "parolni qanday himoya qilish", "солиқ тўлаш тартиби"];
+  let docs = [];
+  let pollTimer = null;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const fmtSize = (b) => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+
+  // ------------------------------------------------------------ hujjatlar
+  function renderDocs() {
+    const ready = docs.filter((d) => d.status === "ready").length;
+    $("#docCount").textContent = docs.length ? `${ready}/${docs.length} tayyor` : "";
+    $("#docs").innerHTML = docs.length ? docs.map((d) => {
+      let info = d.status === "ready"
+        ? `${d.page_count} sahifa · ${d.chunk_count} bo'lak${d.ocr_pages ? ` · OCR: ${d.ocr_pages} sahifa` : ""} · ${fmtSize(d.size)}`
+        : d.status === "failed" ? esc(d.error || "Noma'lum xato")
+        : d.status === "processing" ? `${d.progress}%${d.page_count ? ` · ${d.page_count} sahifa` : ""} · ${fmtSize(d.size)}`
+        : `Navbatda · ${fmtSize(d.size)}`;
+      const bar = (d.status === "processing" || d.status === "pending")
+        ? `<div class="progress"><i style="width:${d.progress}%"></i></div>` : "";
+      return `<li>
+        <div class="name"><span class="badge ${d.status}">${esc(d.status_label)}</span>
+          <a href="/documents/${d.id}/file/" target="_blank" style="color:inherit;text-decoration:none">${esc(d.title)}</a></div>
+        <div class="info">${info}</div>${bar}
+        <button class="del" title="O'chirish" data-id="${d.id}" data-title="${esc(d.title)}">×</button>
+      </li>`;
+    }).join("") : `<li style="display:block;color:var(--muted);font-size:13px">Hali hujjat yuklanmagan.</li>`;
+
+    const sel = $("#docFilter"), cur = sel.value;
+    sel.innerHTML = `<option value="">Barcha hujjatlar</option>` +
+      docs.filter((d) => d.status === "ready").map((d) => `<option value="${d.id}">${esc(d.title)}</option>`).join("");
+    sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "";
+
+    const busy = docs.some((d) => d.status === "pending" || d.status === "processing");
+    clearTimeout(pollTimer);
+    if (busy) pollTimer = setTimeout(loadDocs, 1500);
+  }
+
+  async function loadDocs() {
+    try {
+      const r = await fetch("/api/documents/");
+      docs = (await r.json()).documents;
+    } catch (e) { /* tarmoq xatosi — keyingi safar */ }
+    renderDocs();
+  }
+
+  async function upload(files) {
+    const pdfs = [...files];
+    if (!pdfs.length) return;
+    const fd = new FormData();
+    pdfs.forEach((f) => fd.append("files", f));
+    const msg = $("#uploadMsg");
+    msg.className = "msg"; msg.textContent = `Yuklanmoqda: ${pdfs.length} ta fayl...`;
+    try {
+      const r = await fetch("/api/documents/upload/", {method: "POST", body: fd, headers: {"X-CSRFToken": csrf}});
+      const data = await r.json();
+      if (data.documents) docs = data.documents;
+      const okN = (data.created || []).length;
+      const errs = data.errors || (data.error ? [data.error] : []);
+      msg.className = "msg " + (errs.length ? "err" : "ok");
+      msg.innerHTML = (okN ? `${okN} ta fayl qabul qilindi, indekslanmoqda.<br>` : "") + errs.map(esc).join("<br>");
+    } catch (e) {
+      msg.className = "msg err"; msg.textContent = "Yuklashda xato: " + e;
+    }
+    renderDocs();
+  }
+
+  $("#fileInput").addEventListener("change", (e) => { upload(e.target.files); e.target.value = ""; });
+  const drop = $("#drop");
+  ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => upload(e.dataTransfer.files));
+
+  $("#docs").addEventListener("click", async (e) => {
+    const btn = e.target.closest(".del");
+    if (!btn) return;
+    if (!confirm(`«${btn.dataset.title}» o'chirilsinmi?`)) return;
+    btn.disabled = true;
+    const r = await fetch(`/api/documents/${btn.dataset.id}/delete/`, {method: "POST", headers: {"X-CSRFToken": csrf}});
+    if (r.ok) docs = (await r.json()).documents;
+    renderDocs();
+  });
+
+  // ------------------------------------------------------------ qidiruv
+  async function runSearch(q) {
+    q = q.trim();
+    if (!q) return;
+    const params = new URLSearchParams({q});
+    const docId = $("#docFilter").value;
+    if (docId) params.append("doc", docId);
+    history.replaceState(null, "", "?" + new URLSearchParams({q}));
+    $("#searchBtn").disabled = true;
+    $("#meta").textContent = "Qidirilmoqda...";
+    try {
+      const r = await fetch("/api/search/?" + params);
+      const data = await r.json();
+      renderResults(data);
+    } catch (e) {
+      $("#meta").textContent = "Xato: " + e;
+    } finally {
+      $("#searchBtn").disabled = false;
+    }
+  }
+
+  function renderResults(data) {
+    const res = data.results || [];
+    if (!data.total_chunks) {
+      $("#meta").textContent = "";
+      $("#results").innerHTML = `<div class="empty card">Qidirish uchun avval PDF hujjat yuklang va u «Tayyor» bo'lishini kuting.</div>`;
+      return;
+    }
+    $("#meta").textContent = `«${data.query}» bo'yicha eng yaqin ${res.length} ta natija · ${data.total_chunks} bo'lak ichidan · ${data.took_ms} ms`;
+    $("#results").innerHTML = res.length ? res.map((r, i) => `
+      <div class="card result">
+        <div class="score" title="O'xshashlik foizi">
+          <b>${r.score.toFixed(0)}%</b><small>#${i + 1}</small>
+          <div class="bar"><i style="width:${Math.min(100, r.score)}%"></i></div>
+        </div>
+        <div>
+          <div class="rhead">
+            <span class="file">📄 ${esc(r.document)}</span>
+            <span class="page">${r.page}-sahifa</span>
+            <a href="/documents/${r.document_id}/file/#page=${r.page}" target="_blank">PDF'da ochish ↗</a>
+          </div>
+          <div class="snippet">${r.snippet_html}</div>
+          <div class="breakdown">ma'no yaqinligi: ${r.semantic.toFixed(0)}% · kalit so'zlar: ${r.lexical.toFixed(0)}% · kosinus: ${r.cosine.toFixed(3)}</div>
+        </div>
+      </div>`).join("") : `<div class="empty card">Hech narsa topilmadi.</div>`;
+  }
+
+  $("#searchForm").addEventListener("submit", (e) => { e.preventDefault(); runSearch($("#q").value); });
+  $("#docFilter").addEventListener("change", () => { if ($("#q").value.trim()) runSearch($("#q").value); });
+  $("#examples").innerHTML = EXAMPLES.map((x) => `<button class="chip" type="button">${esc(x)}</button>`).join("");
+  $("#examples").addEventListener("click", (e) => {
+    if (e.target.classList.contains("chip")) { $("#q").value = e.target.textContent; runSearch(e.target.textContent); }
+  });
+
+  loadDocs().then(() => {
+    const q = new URLSearchParams(location.search).get("q");
+    if (q) { $("#q").value = q; runSearch(q); }
+  });
+})();
+</script>
+</body>
+</html>
