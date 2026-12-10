@@ -3,8 +3,8 @@ services:
     build:
       context: .
       args:
-        # Boshqa model: BAAI/bge-m3 (sifatliroq, lekin 2 baravar sekin va katta)
-        EMBEDDING_MODEL: intfloat/multilingual-e5-base
+        # Internet sekin bo'lsa: EMBEDDING_MODEL=intfloat/multilingual-e5-small (~470 MB)
+        EMBEDDING_MODEL: ${EMBEDDING_MODEL:-intfloat/multilingual-e5-base}
     ports:
       - "${PORT:-8000}:8000"
     volumes:

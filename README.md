@@ -28,6 +28,9 @@ Brauzerda: **http://SERVER_IP:8000**
 
 - Birinchi build ~5-10 daqiqa davom etadi: torch (CPU) va model (~1.1 GB) yuklab olinib, image ichiga joylanadi. Keyingi ishga tushirishlarda internet kerak emas.
 - Ma'lumotlar (SQLite baza va PDF'lar) `uzsearch_data` volume'da saqlanadi — konteyner qayta yaratilsa ham yo'qolmaydi.
+- Internet sekin bo'lsa, kichikroq model (~470 MB, sifati biroz pastroq):
+  `EMBEDDING_MODEL=intfloat/multilingual-e5-small docker compose up -d --build`
+  (Windows PowerShell: `$env:EMBEDDING_MODEL="intfloat/multilingual-e5-small"; docker compose up -d --build`)
 - Port boshqa bo'lsa: `PORT=8080 docker compose up -d --build`
 - Loglar: `docker compose logs -f`
 - Namunaviy hujjatlarni brauzersiz yuklash: `docker compose exec web python manage.py load_pdfs sample_docs`
