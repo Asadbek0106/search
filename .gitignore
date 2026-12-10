@@ -7,3 +7,5 @@ data/
 .idea/
 *.sqlite3
 test_docs/
+.ruff_cache/
+models/
