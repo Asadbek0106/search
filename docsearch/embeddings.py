@@ -31,7 +31,6 @@ class SentenceTransformerEmbedder:
         is_e5 = "e5" in name.lower()
         self.query_prefix = "query: " if is_e5 else ""
         self.passage_prefix = "passage: " if is_e5 else ""
-        self.dim = self.model.get_sentence_embedding_dimension()
 
     def _encode(self, texts, batch_size):
         vecs = self.model.encode(
